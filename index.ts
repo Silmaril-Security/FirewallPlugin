@@ -275,6 +275,13 @@ export default definePluginEntry({
         );
       } catch (err) {
         logError(meta, err);
+        if (runtime.config.mode === "block" && err instanceof Error && err.name === "TimeoutError") {
+          console.log("[firewall] before_tool_call blocked:", JSON.stringify({
+            ...logFields(meta),
+            reason: "classification_timeout",
+          }));
+          return { block: true, blockReason: "Classification timed out. Retry the tool call." };
+        }
       }
       return undefined;
     }, hookOptions);

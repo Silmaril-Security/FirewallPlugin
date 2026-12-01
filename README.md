@@ -9,8 +9,9 @@ adds one bounded content-free warning at `before_prompt_build`. Block returns
 OpenClaw block or cancel responses at enforceable boundaries and leaves content
 and delivery payloads unchanged. `after_tool_call`, `tool_result_persist`, and
 the subagent lifecycle hooks stay unchanged and record `blockUnavailable: true`
-when Block would have applied. Classifier failures fail open without adding
-agent-visible context.
+when Block would have applied. In locally configured Block mode (including legacy Block settings),
+`before_tool_call` denies a tool call when classification times out and tells the
+caller it can retry. Other classifier errors fail open.
 
 The package declares OpenClaw plugin API `>=2026.8.2` and minimum gateway
 version `2026.8.2` (`package.json` `openclaw.compat`). This patched security
@@ -143,8 +144,8 @@ the plugin-owned end-to-end deadline over all SDK attempts, retry backoff, and
 response-body handling. Deadline settlement aborts the SDK call and remains
 bounded even if underlying cleanup ignores cancellation. The plugin authors each
 OpenClaw hook budget as that classifier deadline plus a bounded `1000` ms
-cleanup margin, up to `11000` ms. This lets a classifier timeout settle through
-the plugin's fail-open catch before the host gate budget expires. OpenClaw
+cleanup margin, up to `11000` ms. This lets a classifier timeout settle before
+the host gate budget expires. OpenClaw
 operator settings retain native precedence:
 `hooks.timeouts.<hookName>` overrides `hooks.timeoutMs`, which overrides this
 plugin-authored budget. An operator can intentionally configure a shorter
