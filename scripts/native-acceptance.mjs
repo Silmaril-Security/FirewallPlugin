@@ -634,7 +634,6 @@ async function main() {
     ...(location ? { harness_error_location: location } : {}),
   }, null, 2));
   process.exitCode = receipt.status === "PASS" ? 0 : 1;
-  if (failure) console.error(failure);
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
