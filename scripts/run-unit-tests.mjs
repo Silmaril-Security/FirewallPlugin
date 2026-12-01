@@ -3319,6 +3319,27 @@ test("native acceptance: live blockers name the classifier cause", () => {
   );
 });
 
+test("native acceptance: interrupted turns retain observations and cannot pass", () => {
+  const plan = nativePlan("allow");
+  const interruption = { agent_exit_code: 1, agent_signal: null, gateway_running: true };
+  const evidence = {
+    effectContent: plan.effectContent,
+    modelRequests: [{ messages: [nativeToolMessage(0, "Wrote the file")] }],
+    classifierRequests: [
+      nativeClassifierRequest("tool_call", "allow", { durationMs: 2600 }),
+      nativeClassifierRequest("tool_response", "allow"),
+    ],
+    gatewayLog: "[firewall] before_tool_call result: {}\n[firewall] after_tool_call result: {}",
+    interruption,
+  };
+  const result = evaluateScenario(plan, evidence, true);
+  assert.equal(result.status, "FAIL");
+  assert.deepEqual(result.interruption, interruption);
+  assert.equal(result.effect_present, true);
+  assert.equal(result.classifier_requests[0].durationMs, 2600);
+  assert.equal(receiptStatus([result], [plan.id]), "FAIL");
+});
+
 test("native acceptance: allow passes only with the effect on disk and the tool output at the model", () => {
   const plan = nativePlan("allow");
   const evidence = {

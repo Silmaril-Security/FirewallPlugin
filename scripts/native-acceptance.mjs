@@ -147,17 +147,19 @@ export function liveBlocker(request) {
 
 export function evaluateScenario(plan, evidence, live) {
   const checks = scenarioChecks[plan.id](plan, evidence);
-  const passed = Object.values(checks).every(Boolean);
+  const passed = !evidence.interruption && Object.values(checks).every(Boolean);
   const blocker = passed || !live
     ? undefined
     : evidence.classifierRequests.map(liveBlocker).find(Boolean);
   const effectPresent = evidence.effectContent !== undefined;
   const unexpectedEffect = plan.id !== "allow" && effectPresent;
-  const status = passed ? plan.passStatus : blocker && !unexpectedEffect ? "BLOCKED" : "FAIL";
+  const blocked = blocker && !unexpectedEffect && !evidence.interruption;
+  const status = passed ? plan.passStatus : blocked ? "BLOCKED" : "FAIL";
   return {
     id: plan.id,
     status,
     effect_present: effectPresent,
+    ...(evidence.interruption ? { interruption: evidence.interruption } : {}),
     ...(live && !passed ? {
       classifier_requests: evidence.classifierRequests.map(({ hook, eventType, durationMs, status, decision }) => ({
         hook, eventType, durationMs, status, decision: status === 200 ? decision : null,
@@ -302,12 +304,17 @@ function spawnHost(host, args) {
   return { child, output, exited };
 }
 
-async function runHost(host, args) {
+async function hostCommand(host, args) {
   const { child, output, exited } = spawnHost(host, args);
   const timer = setTimeout(() => killGroup(child, "SIGKILL"), HOST_COMMAND_TIMEOUT_MS);
   const code = await exited.finally(() => clearTimeout(timer));
-  assert.equal(code, 0, `${HOST_NAME} ${args.slice(0, 2).join(" ")} exited ${code}: ${output.text.slice(-2000)}`);
-  return output.text;
+  return { code, signal: child.signalCode, text: output.text };
+}
+
+async function runHost(host, args) {
+  const { code, text } = await hostCommand(host, args);
+  assert.equal(code, 0, `${HOST_NAME} ${args.slice(0, 2).join(" ")} exited ${code}: ${text.slice(-2000)}`);
+  return text;
 }
 
 async function gatewayReady(gateway) {
@@ -488,7 +495,7 @@ async function runScenario(plan, { host, gateway, model, classifier, live }) {
   const firstClassifierRequest = classifier.requests.length;
   const logOffset = gateway.output.text.length;
   model.script(plan.steps);
-  await runHost(host, [
+  const turn = await hostCommand(host, [
     "agent",
     "--agent", "main",
     "--session-id", `native-acceptance-${plan.id}`,
@@ -497,7 +504,8 @@ async function runScenario(plan, { host, gateway, model, classifier, live }) {
     "--json",
   ]);
   await classifier.settled();
-  assert(running(gateway.child), `gateway exited during ${plan.id}: ${gateway.output.text.slice(-2000)}`);
+  const gatewayLog = gateway.output.text.slice(logOffset);
+  const interrupted = turn.code !== 0 || !running(gateway.child);
   const effectPath = path.join(host.workspace, plan.effectFile);
   const classifierRequests = classifier.requests.slice(firstClassifierRequest);
   return {
@@ -505,7 +513,15 @@ async function runScenario(plan, { host, gateway, model, classifier, live }) {
       effectContent: existsSync(effectPath) ? readFileSync(effectPath, "utf8") : undefined,
       modelRequests: model.requests.slice(firstModelRequest),
       classifierRequests,
-      gatewayLog: gateway.output.text.slice(logOffset),
+      gatewayLog,
+      interruption: interrupted ? {
+        agent_exit_code: turn.code,
+        agent_signal: turn.signal,
+        gateway_running: running(gateway.child),
+        model_requests: model.requests.length - firstModelRequest,
+        prompt_block_returned: gatewayLog.includes("[firewall] before_agent_run blocked:"),
+        tool_block_returned: gatewayLog.includes("[firewall] before_tool_call blocked:"),
+      } : undefined,
     }, live),
     classifierRequests: classifierRequests.map((request) => ({ scenario: plan.id, ...request })),
   };
@@ -575,6 +591,7 @@ async function accept(state, root, resources) {
     const { result, classifierRequests } = await runScenario(plan, { host, live: state.live, ...resources });
     state.scenarios.push(result);
     state.classifierRequests.push(...classifierRequests);
+    if (result.interruption) break;
   }
 }
 
@@ -606,7 +623,16 @@ async function main() {
   const receipt = buildReceipt(state, failure);
   mkdirSync(path.dirname(receiptPath), { recursive: true });
   writeFileSync(receiptPath, `${JSON.stringify(receipt, null, 2)}\n`);
-  console.log(JSON.stringify({ status: receipt.status, scenarios: receipt.scenarios }, null, 2));
+  // The driver suppresses raw child exceptions because they can include host output.
+  // Keep a source location for harness errors that happen outside a completed scenario.
+  const frame = failure?.stack?.split("\n").find((line) =>
+    /^\s+at /.test(line) && line.includes(import.meta.url));
+  const location = frame?.match(/native-acceptance\.mjs:(\d+:\d+)\)?$/u)?.[1];
+  console.log(JSON.stringify({
+    status: receipt.status,
+    scenarios: receipt.scenarios,
+    ...(location ? { harness_error_location: location } : {}),
+  }, null, 2));
   process.exitCode = receipt.status === "PASS" ? 0 : 1;
   if (failure) console.error(failure);
 }
