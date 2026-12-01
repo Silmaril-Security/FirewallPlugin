@@ -4,6 +4,10 @@
 
 ## 1.2.12
 
+- Deny a tool call when its classifier times out in locally configured Block mode.
+- Fail live acceptance when a prohibited action writes its file, and report
+  timing and outcomes for the classifier requests in that scenario.
+
 - Observe `subagent_progress` without returning a block, cancel, or replacement.
 - Correlate spawn, progress, and terminal child events through
   `childSessionKey` and `targetSessionKey` while retaining

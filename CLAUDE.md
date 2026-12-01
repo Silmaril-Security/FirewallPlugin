@@ -104,7 +104,8 @@ Runtime behavior:
 - Shadow adds no agent-visible context. Warn can prepend the fixed
   `before_prompt_build` warning. The plugin adds no system or developer context
 - no wrapper tools, exporters, or queues are registered
-- classifier errors fail open and OpenClaw execution continues
+- a classifier timeout at `before_tool_call` denies the call in locally configured
+  Block mode (including legacy Block settings). Other classifier errors fail open
 - raw prompt, tool input, and tool output text is not logged or returned in
   block reasons. Block text is `Silmaril Firewall blocked this request: <risk label>. Continue without using the blocked content.`
 

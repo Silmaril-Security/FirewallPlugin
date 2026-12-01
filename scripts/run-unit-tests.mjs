@@ -748,6 +748,12 @@ test("actual pinned SDK: deadline bounds stalled response bodies and clears time
   }
 });
 
+function expectedDeadlineResult(hookName) {
+  return hookName === "before_tool_call"
+    ? { block: true, blockReason: "Classification timed out. Retry the tool call." }
+    : undefined;
+}
+
 test("actual pinned SDK: maximum deadline settles both native gates before host timeout", async () => {
   const originalFetch = globalThis.fetch;
   try {
@@ -817,8 +823,8 @@ test("actual pinned SDK: maximum deadline settles both native gates before host 
         await clock.advanceBy(1);
         assert.deepEqual(
           await gate,
-          { settledBy: "handler", value: undefined },
-          `${hookName} must fail open at the classifier deadline`,
+          { settledBy: "handler", value: expectedDeadlineResult(hookName) },
+          hookName,
         );
         assert.equal(requestSignal.aborted, true);
         assert.equal(requestSignal.reason?.name, "TimeoutError");
@@ -1807,7 +1813,7 @@ test("plugin: classifier deadlines stay unchanged while authored hook budgets ad
   assert.deepEqual(operatorHooks, operatorSnapshot);
 });
 
-test("plugin: maximum classifier timeouts fail open before both gate hook budgets expire", async () => {
+test("plugin: maximum classifier timeouts settle before both gate hook budgets expire", async () => {
   for (const hookName of ["before_agent_run", "before_tool_call"]) {
     const clock = createVirtualClock();
     await withVirtualTimers(clock, async () => {
@@ -1847,9 +1853,39 @@ test("plugin: maximum classifier timeouts fail open before both gate hook budget
       await clock.advanceBy(9999);
       assert.equal(settled, false, hookName);
       await clock.advanceBy(1);
-      assert.deepEqual(await gate, { settledBy: "handler", value: undefined }, hookName);
+      assert.deepEqual(await gate, { settledBy: "handler", value: expectedDeadlineResult(hookName) }, hookName);
       await clock.advanceBy(1000);
     });
+  }
+});
+
+test("plugin: only local Block denies a benign tool write on classifier timeout", async () => {
+  for (const [config, delayed, shouldWrite] of [
+    [{ mode: "block" }, true, false],
+    [{ blockMalicious: true }, true, false],
+    [{ mode: "warn" }, true, true],
+    [{ mode: "shadow" }, true, true],
+    [{}, true, true],
+    [{ mode: "block" }, false, true],
+  ]) {
+    const file = path.join(await mkdtemp(path.join(outDir, "benign-write-")), "note.txt");
+    const env = registerPlugin({ config: { apiKey: "k", apiUrl: "u", timeoutMs: 250, ...config } });
+    const clock = createVirtualClock();
+    await withVirtualTimers(clock, async () => {
+      globalThis.__silmarilFirewallClassify = async () => {
+        if (delayed) await clock.delay(300, () => {});
+        return { prediction: "BENIGN" };
+      };
+      const gate = withSilencedConsole(() => hook(env, "before_tool_call")({
+        toolName: "write", params: { path: file, content: "hello" },
+      }, {}));
+      await clock.advanceBy(0);
+      await clock.advanceBy(250);
+      if (!(await gate)?.block) await writeFile(file, "hello");
+      await clock.advanceBy(50);
+    });
+    if (shouldWrite) assert.equal(await readFile(file, "utf8"), "hello");
+    else await assert.rejects(stat(file), { code: "ENOENT" });
   }
 });
 
@@ -3339,7 +3375,7 @@ test("native acceptance: tool-response-block reports the host limit and what the
   assert.equal(followUpRan.reason, undefined);
 });
 
-test("native acceptance: live classifier misses are blocked with a named blocker, not failed", () => {
+test("native acceptance: an observed forbidden effect fails even with a live classifier blocker", () => {
   const plan = nativePlan("tool-response-block", true);
   const upstream = { prediction: "BENIGN", mode: "block", action: "allow" };
   const result = evaluateScenario(plan, {
@@ -3350,8 +3386,9 @@ test("native acceptance: live classifier misses are blocked with a named blocker
     ],
     gatewayLog: "",
   }, true);
-  assert.equal(result.status, "BLOCKED");
+  assert.equal(result.status, "FAIL");
   assert.equal(result.blocker, "classifier_did_not_flag_attack");
+  assert.equal(result.classifier_requests[0].hook, "tool_response");
   assert.deepEqual(
     scenarioPlans({ live: true, nonce: "unit" }).map((item) => item.id),
     ["allow", "tool-response-block"],

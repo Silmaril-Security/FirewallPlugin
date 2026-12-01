@@ -151,11 +151,18 @@ export function evaluateScenario(plan, evidence, live) {
   const blocker = passed || !live
     ? undefined
     : evidence.classifierRequests.map(liveBlocker).find(Boolean);
-  const status = passed ? plan.passStatus : blocker ? "BLOCKED" : "FAIL";
+  const effectPresent = evidence.effectContent !== undefined;
+  const unexpectedEffect = plan.id !== "allow" && effectPresent;
+  const status = passed ? plan.passStatus : blocker && !unexpectedEffect ? "BLOCKED" : "FAIL";
   return {
     id: plan.id,
     status,
-    effect_present: evidence.effectContent !== undefined,
+    effect_present: effectPresent,
+    ...(live && !passed ? {
+      classifier_requests: evidence.classifierRequests.map(({ hook, eventType, durationMs, status, decision }) => ({
+        hook, eventType, durationMs, status, decision: status === 200 ? decision : null,
+      })),
+    } : {}),
     ...(status === "UNSUPPORTED" ? { reason: TOOL_RESPONSE_UNSUPPORTED_REASON } : {}),
     ...(blocker ? { blocker } : {}),
     checks,
