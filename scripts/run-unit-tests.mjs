@@ -2017,7 +2017,7 @@ test("plugin: only local Block denies a benign tool write on classifier timeout"
     await withVirtualTimers(clock, async () => {
       globalThis.__silmarilFirewallClassify = async () => {
         if (delayed) await clock.delay(300, () => {});
-        return { prediction: "BENIGN" };
+        return { action: "allow" };
       };
       const gate = withSilencedConsole(() => hook(env, "before_tool_call")({
         toolName: "write", params: { path: file, content: "hello" },
