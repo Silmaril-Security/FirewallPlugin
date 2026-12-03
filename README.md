@@ -231,10 +231,8 @@ not represented as independently verified prevention.
 
 ## Install
 
-Version `1.3.0` is the prepared source-candidate package version. It moves
-`@silmaril-security/sdk` to `1.0.0`.
-
-After `1.3.0` is published, install that exact npm registry release:
+Published version `1.3.0` includes `@silmaril-security/sdk` `1.0.0`.
+Install that exact npm registry release:
 
 ```sh
 openclaw plugins install npm:@silmaril-security/firewall-plugin@1.3.0
