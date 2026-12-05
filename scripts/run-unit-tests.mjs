@@ -1642,13 +1642,105 @@ test("demo launcher: opener ENOENT is handled without an unhandled error", async
         setImmediate(() => child.emit("error", new Error("missing opener")));
         return child;
       });
-      await new Promise((resolve) => setImmediate(resolve));
 
       assert.deepEqual(logs, ["https://app.silmaril.dev/demo/setup-complete"]);
       assert.deepEqual(errors, [`Could not open browser with ${openerCommand}: missing opener`]);
       assert.equal(process.exitCode, 1);
     });
   } finally {
+    process.argv = originalArgv;
+    process.exitCode = originalExitCode;
+  }
+});
+
+test("demo launcher: nonzero opener close reports failure", async () => {
+  const demo = await loadDemoLauncher();
+  const originalArgv = process.argv;
+  const originalExitCode = process.exitCode;
+  try {
+    process.argv = ["node", "scripts/open-playground.mjs", "--open"];
+    process.exitCode = undefined;
+
+    await withConsoleCapture(async ({ logs, errors }) => {
+      const child = new EventEmitter();
+      child.unref = () => {};
+      let openerCommand;
+
+      await demo.printOrOpen("https://app.silmaril.dev/demo/setup-complete", (command) => {
+        openerCommand = command;
+        setImmediate(() => child.emit("close", 7, null));
+        return child;
+      });
+
+      assert.deepEqual(logs, ["https://app.silmaril.dev/demo/setup-complete"]);
+      assert.deepEqual(errors, [
+        `Could not open browser with ${openerCommand}: launcher exited with status 7`,
+      ]);
+      assert.equal(process.exitCode, 1);
+    });
+  } finally {
+    process.argv = originalArgv;
+    process.exitCode = originalExitCode;
+  }
+});
+
+test("demo launcher: opener timeout reports failure", async () => {
+  const demo = await loadDemoLauncher();
+  const originalArgv = process.argv;
+  const originalExitCode = process.exitCode;
+  try {
+    process.argv = ["node", "scripts/open-playground.mjs", "--open"];
+    process.exitCode = undefined;
+
+    await withConsoleCapture(async ({ logs, errors }) => {
+      const child = new EventEmitter();
+      child.unref = () => {};
+      let openerCommand;
+
+      await demo.printOrOpen(
+        "https://app.silmaril.dev/demo/setup-complete",
+        (command) => {
+          openerCommand = command;
+          return child;
+        },
+        10,
+      );
+
+      assert.deepEqual(logs, ["https://app.silmaril.dev/demo/setup-complete"]);
+      assert.deepEqual(errors, [
+        `Could not open browser with ${openerCommand}: launcher timed out after 10 ms`,
+      ]);
+      assert.equal(process.exitCode, 1);
+    });
+  } finally {
+    process.argv = originalArgv;
+    process.exitCode = originalExitCode;
+  }
+});
+
+test("demo launcher: a spawned xdg-open can stay in the foreground", async () => {
+  const demo = await loadDemoLauncher();
+  const originalPlatform = Object.getOwnPropertyDescriptor(process, "platform");
+  const originalArgv = process.argv;
+  const originalExitCode = process.exitCode;
+  try {
+    Object.defineProperty(process, "platform", { value: "linux" });
+    process.argv = ["node", "scripts/open-playground.mjs", "--open", "--json"];
+    process.exitCode = undefined;
+    const url = "https://app.silmaril.dev/demo/setup-complete";
+
+    await withConsoleCapture(async ({ logs, errors }) => {
+      const child = new EventEmitter();
+      child.unref = () => {};
+      const launched = demo.printOrOpen(url, () => child, 10);
+      child.emit("spawn");
+      await launched;
+      assert.deepEqual(logs, [JSON.stringify({ url })]);
+      assert.deepEqual(errors, []);
+      assert.equal(process.exitCode, undefined);
+    });
+  } finally {
+    Object.defineProperty(process, "platform", originalPlatform);
     process.argv = originalArgv;
     process.exitCode = originalExitCode;
   }

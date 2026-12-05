@@ -7,6 +7,7 @@ const ROUTES = {
   setup: "/demo/setup-complete",
   playground: "/demo/playground",
 };
+const OPENER_TIMEOUT_MS = 5_000;
 
 function hasFlag(name) {
   return process.argv.includes(name);
@@ -56,7 +57,49 @@ function openerCommand(url) {
   return { command: "xdg-open", args: [url], options: { detached: true, stdio: "ignore" } };
 }
 
-export async function printOrOpen(url, spawnImpl = spawn) {
+function waitForOpener(child, command, timeoutMs) {
+  return new Promise((resolve) => {
+    let settled = false;
+    let spawned = false;
+    let timeout;
+    const finish = (failure) => {
+      if (settled) {
+        return;
+      }
+      settled = true;
+      clearTimeout(timeout);
+      if (failure) {
+        console.error(`Could not open browser with ${command}: ${failure}`);
+        process.exitCode = 1;
+      }
+      resolve();
+    };
+
+    child.once("spawn", () => { spawned = true; });
+    child.once("error", (error) => finish(error.message));
+    child.once("close", (code, signal) => {
+      if (code === 0) {
+        finish();
+      } else if (signal) {
+        finish(`launcher exited due to signal ${signal}`);
+      } else {
+        finish(`launcher exited with status ${code}`);
+      }
+    });
+
+    timeout = setTimeout(() => {
+      // xdg-open may stay alive for the browser's entire foreground session.
+      finish(command === "xdg-open" && spawned ? undefined : `launcher timed out after ${timeoutMs} ms`);
+    }, timeoutMs);
+    try {
+      child.unref();
+    } catch (error) {
+      finish(error.message);
+    }
+  });
+}
+
+export async function printOrOpen(url, spawnImpl = spawn, openerTimeoutMs = OPENER_TIMEOUT_MS) {
   if (hasFlag("--json")) {
     console.log(JSON.stringify({ url }));
   } else {
@@ -67,11 +110,7 @@ export async function printOrOpen(url, spawnImpl = spawn) {
     const { command, args, options } = openerCommand(url);
     try {
       const child = spawnImpl(command, args, options);
-      child.on("error", (error) => {
-        console.error(`Could not open browser with ${command}: ${error.message}`);
-        process.exitCode = 1;
-      });
-      child.unref();
+      await waitForOpener(child, command, openerTimeoutMs);
     } catch (error) {
       console.error(`Could not open browser with ${command}: ${error.message}`);
       process.exitCode = 1;
