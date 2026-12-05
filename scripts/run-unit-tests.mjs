@@ -1718,6 +1718,33 @@ test("demo launcher: opener timeout reports failure", async () => {
   }
 });
 
+test("demo launcher: a successful close clears the launch deadline", async () => {
+  const demo = await loadDemoLauncher();
+  const originalArgv = process.argv;
+  const originalExitCode = process.exitCode;
+  try {
+    process.argv = ["node", "scripts/open-playground.mjs", "--open"];
+    process.exitCode = undefined;
+    const url = "https://app.silmaril.dev/demo/setup-complete";
+
+    await withConsoleCapture(async ({ logs, errors }) => {
+      const child = new EventEmitter();
+      child.unref = () => {};
+      const launched = demo.printOrOpen(url, () => child, 10);
+      child.emit("spawn");
+      child.emit("close", 0, null);
+      await launched;
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      assert.deepEqual(logs, [url]);
+      assert.deepEqual(errors, []);
+      assert.equal(process.exitCode, undefined);
+    });
+  } finally {
+    process.argv = originalArgv;
+    process.exitCode = originalExitCode;
+  }
+});
+
 test("demo launcher: a spawned xdg-open can stay in the foreground", async () => {
   const demo = await loadDemoLauncher();
   const originalPlatform = Object.getOwnPropertyDescriptor(process, "platform");
