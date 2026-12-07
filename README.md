@@ -14,7 +14,7 @@ when Block would have applied. In locally configured Block mode (including legac
 caller it can retry. Other classifier errors fail open.
 
 The package declares OpenClaw plugin API `>=2026.8.2`
-(`openclaw.compat.pluginApi`), installer host floor `2026.8.2`
+(`openclaw.compat.pluginApi`), installer host floor `>=2026.8.2`
 (`openclaw.install.minHostVersion`), and minimum gateway version `2026.8.2`
 (`openclaw.compat.minGatewayVersion`). This patched security floor excludes
 affected core host lines identified by OpenClaw advisories. The current

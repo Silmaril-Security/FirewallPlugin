@@ -1563,7 +1563,7 @@ test("package metadata: devDependencies is unique and complete", async () => {
   assert.deepEqual(packageJson.publishConfig, { access: "public", provenance: true });
   assert.equal(packageJson.openclaw.compat.pluginApi, ">=2026.8.2");
   assert.equal(packageJson.openclaw.compat.minGatewayVersion, "2026.8.2");
-  assert.equal(packageJson.openclaw.install.minHostVersion, "2026.8.2");
+  assert.equal(packageJson.openclaw.install.minHostVersion, ">=2026.8.2");
   assert.equal(packageJson.openclaw.build.openclawVersion, "2026.11.2");
   assert.equal(packageJson.openclaw.build.pluginSdkVersion, "2026.11.2");
   assert.equal(packageJson.devDependencies.esbuild, "0.28.0");

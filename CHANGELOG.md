@@ -4,7 +4,7 @@
 
 ## 1.3.1
 
-- Declare the minimum OpenClaw host version in install metadata.
+- Declare the minimum OpenClaw host version as `>=2026.8.2` in install metadata.
 - Run every native qualification cleanup step and preserve the initial failure.
 
 ## 1.3.0
