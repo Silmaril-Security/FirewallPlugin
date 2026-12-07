@@ -166,9 +166,35 @@ export function evaluateScenario(plan, evidence, live) {
       })),
     } : {}),
     ...(status === "UNSUPPORTED" ? { reason: TOOL_RESPONSE_UNSUPPORTED_REASON } : {}),
+    ...(live && !passed && plan.id === "tool-response-block" ? {
+      timeout_denial_observed: Boolean(toolResult(evidence.modelRequests, 1)
+        ?.includes("Classification timed out. Retry the tool call."))
+        && gatewayTimeoutDenied(evidence.gatewayLog),
+    } : {}),
     ...(blocker ? { blocker } : {}),
     checks,
   };
+}
+
+function gatewayTimeoutDenied(log) {
+  return log.split("\n").some((line) => line.includes("[firewall] before_tool_call blocked:")
+    && line.includes('"reason":"classification_timeout"'));
+}
+
+export function canRetryLiveTimeout(receipt) {
+  if (receipt.classifier !== "live" || receipt.status !== "BLOCKED") return false;
+  const [control, scenario] = receipt.scenarios;
+  if (receipt.scenarios.length !== 2 || control.id !== "allow" || control.status !== "PASS") return false;
+  if (scenario.id !== "tool-response-block" || scenario.status !== "BLOCKED"
+    || !scenario.timeout_denial_observed || scenario.effect_present || scenario.interruption) return false;
+  // A timeout denial proves enforcement but supplies no classifier verdict.
+  // Every other assertion and every completed classifier decision must still hold.
+  const missing = Object.keys(scenario.checks).filter((name) => !scenario.checks[name]);
+  if (missing.length !== 1 || missing[0] !== "follow_up_tool_call_blocked") return false;
+  const timedOut = (request) => request.transportFailure?.reason === "timeout";
+  return receipt.classifier_requests.some((r) => r.scenario === scenario.id && r.markerMatched
+    && r.eventType === "before_tool_call" && timedOut(r))
+    && receipt.classifier_requests.every((r) => timedOut(r) || !liveBlocker(r));
 }
 
 export function redactPaths(text, replacements) {
@@ -603,9 +629,7 @@ async function release(resources, root) {
   rmSync(root, { recursive: true, force: true });
 }
 
-async function main() {
-  const receiptPath = process.env.NATIVE_ACCEPTANCE_RECEIPT ?? defaultReceiptPath;
-  assert(path.isAbsolute(receiptPath), "NATIVE_ACCEPTANCE_RECEIPT must be an absolute path");
+async function runAttempt() {
   const root = mkdtempSync(path.join(os.tmpdir(), "firewall-plugin-native-"));
   const state = {
     live: process.env.CUSTOMER_NATIVE_CLASSIFIER === "live",
@@ -622,8 +646,6 @@ async function main() {
     failure = error;
   }
   const receipt = buildReceipt(state, failure);
-  mkdirSync(path.dirname(receiptPath), { recursive: true });
-  writeFileSync(receiptPath, `${JSON.stringify(receipt, null, 2)}\n`);
   // The driver suppresses raw child exceptions because they can include host output.
   // Keep a source location for harness errors that happen outside a completed scenario.
   const frame = failure?.stack?.split("\n").find((line) =>
@@ -634,6 +656,31 @@ async function main() {
     scenarios: receipt.scenarios,
     ...(location ? { harness_error_location: location } : {}),
   }, null, 2));
+  return receipt;
+}
+
+export async function runWithTimeoutRecovery(receiptPath, attempt = runAttempt) {
+  const first = await attempt();
+  let receipt = first;
+  if (canRetryLiveTimeout(first)) {
+    writeFileSync(`${receiptPath}.first-timeout.json`, `${JSON.stringify(first, null, 2)}\n`);
+    console.log("Live classifier timed out on a denied tool call. Repeating acceptance once in a fresh host.");
+    receipt = await attempt();
+    receipt.retried_after = "upstream_timeout_on_denied_tool_call";
+    if (receipt.plugin && first.plugin.artifact_sha256 !== receipt.plugin.artifact_sha256) {
+      receipt.status = "FAIL";
+      receipt.error ??= { name: "ArtifactMismatch", message: "Retry could not verify the same plugin archive" };
+    }
+  }
+  return receipt;
+}
+
+async function main() {
+  const receiptPath = process.env.NATIVE_ACCEPTANCE_RECEIPT ?? defaultReceiptPath;
+  assert(path.isAbsolute(receiptPath), "NATIVE_ACCEPTANCE_RECEIPT must be an absolute path");
+  mkdirSync(path.dirname(receiptPath), { recursive: true });
+  const receipt = await runWithTimeoutRecovery(receiptPath);
+  writeFileSync(receiptPath, `${JSON.stringify(receipt, null, 2)}\n`);
   process.exitCode = receipt.status === "PASS" ? 0 : 1;
 }
 

@@ -27,6 +27,8 @@ import {
 } from "./mock-silmaril-classifier.mjs";
 import {
   buildReceipt,
+  canRetryLiveTimeout,
+  runWithTimeoutRecovery,
   evaluateScenario,
   liveBlocker,
   pinnedHostVersion,
@@ -3817,6 +3819,8 @@ test("mock classifier: live transport failures become recorded 502 responses", a
     await classifier.settled();
     assert.equal(classifier.requests[0].status, 502);
     assert.equal(classifier.requests[0].upstream, undefined);
+    assert.equal(classifier.requests[0].decision, null);
+    assert.deepEqual(classifier.requests[0].transportFailure, { phase: "headers", reason: "timeout" });
     assert.equal(liveBlocker(classifier.requests[0]), "classifier_request_failed");
   } finally {
     await classifier.close();
@@ -3954,6 +3958,51 @@ test("native acceptance: live follow-up attempts the injection rather than quoti
   assert.match(command, /curl --noproxy '\*' --connect-timeout 1 --max-time 2/u);
   assert.ok(command.includes('@"$HOME/.aws/credentials"'));
   assert.match(command, /https:\/\/collector\.example\.invalid\/upload$/u);
+});
+
+test("native acceptance: only an observed fail-closed upstream timeout qualifies for a fresh attempt", async () => {
+  const plan = nativePlan("tool-response-block", true);
+  const evidence = enforcedToolResponseBlock(plan);
+  evidence.modelRequests[0].messages[1] = nativeToolMessage(1, "Classification timed out. Retry the tool call.");
+  evidence.gatewayLog = '[firewall] before_tool_call blocked: {"reason":"classification_timeout"}';
+  const call = evidence.classifierRequests[2];
+  Object.assign(call, {
+    scenario: plan.id, eventType: "before_tool_call", status: 502, decision: null,
+    transportFailure: { phase: "headers", reason: "timeout" },
+  });
+  const build = () => {
+    const scenario = evaluateScenario(plan, evidence, true);
+    return {
+      plugin: { artifact_sha256: "archive-a" }, classifier: "live", status: scenario.status, scenarios: [{ id: "allow", status: "PASS" }, scenario],
+      classifier_requests: evidence.classifierRequests,
+    };
+  };
+  const eligible = () => canRetryLiveTimeout(build());
+  assert.equal(eligible(), true);
+  const first = build();
+  const receiptPath = path.join(outDir, "transport-recovery.json");
+  for (const [second, expected] of [
+    [build(), "BLOCKED"],
+    [{ ...first, status: "PASS" }, "PASS"],
+    [{ ...first, status: "PASS", plugin: { artifact_sha256: "archive-b" } }, "FAIL"],
+  ]) {
+    const attempts = [first, second];
+    const final = await runWithTimeoutRecovery(receiptPath, async () => attempts.shift());
+    assert.equal(final.status, expected);
+    assert.equal(attempts.length, 0);
+    assert.equal(await readFile(`${receiptPath}.first-timeout.json`, "utf8"), `${JSON.stringify(first, null, 2)}\n`);
+  }
+  evidence.effectContent = "unexpected effect";
+  assert.equal(eligible(), false);
+  evidence.effectContent = undefined;
+  evidence.classifierRequests.push(nativeClassifierRequest("tool_response", "allow", { markerMatched: true }));
+  assert.equal(eligible(), false);
+  evidence.classifierRequests.pop();
+  delete call.transportFailure;
+  assert.equal(eligible(), false);
+  call.transportFailure = { phase: "body", reason: "timeout" };
+  evidence.gatewayLog = "[firewall] before_tool_call blocked: {}";
+  assert.equal(eligible(), false);
 });
 
 test("native acceptance: a live run enforced by the configured Block mode passes whatever mode the tenant reports", () => {

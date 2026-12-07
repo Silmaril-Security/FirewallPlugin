@@ -66,7 +66,8 @@ export async function startMockClassifier({ capturePath, maliciousMarkers = [], 
     }
     Object.assign(record, {
       status: reply.status,
-      decision: isBlockDecision(reply.payload) ? "block" : "allow",
+      decision: reply.status === 200 ? (isBlockDecision(reply.payload) ? "block" : "allow") : null,
+      ...(reply.transportFailure ? { transportFailure: reply.transportFailure } : {}),
       durationMs: Math.round(performance.now() - startedAt),
       ...(live && reply.status === 200 ? { upstream: summarizeUpstream(reply.payload) } : {}),
     });
@@ -106,22 +107,27 @@ export function upstreamRoute(configuredUrl, route) {
   return url.href;
 }
 
-function forwardLive({ url, key, fetchImpl = fetch }, route, rawBody) {
-  return fetchImpl(upstreamRoute(url, route), {
-    method: "POST",
-    redirect: "error",
-    signal: AbortSignal.timeout(LIVE_UPSTREAM_TIMEOUT_MS),
-    headers: { "content-type": "application/json", "x-api-key": key },
-    body: rawBody,
-  })
-    .then(async (upstream) => {
-      if (route === V2_ROUTE && ROUTE_FALLBACK_STATUSES.has(upstream.status)) {
-        await upstream.body?.cancel();
-        return { status: upstream.status, refused: true };
-      }
-      return { status: upstream.status, payload: await upstream.json() };
-    })
-    .catch((error) => ({ status: 502, payload: { error: error.name } }));
+async function forwardLive({ url, key, fetchImpl = fetch }, route, rawBody) {
+  const signal = AbortSignal.timeout(LIVE_UPSTREAM_TIMEOUT_MS);
+  let phase = "headers";
+  try {
+    const upstream = await fetchImpl(upstreamRoute(url, route), {
+      method: "POST",
+      redirect: "error",
+      signal,
+      headers: { "content-type": "application/json", "x-api-key": key },
+      body: rawBody,
+    });
+    phase = "body";
+    if (route === V2_ROUTE && ROUTE_FALLBACK_STATUSES.has(upstream.status)) {
+      await upstream.body?.cancel();
+      return { status: upstream.status, refused: true };
+    }
+    return { status: upstream.status, payload: await upstream.json() };
+  } catch (error) {
+    const reason = signal.aborted || error?.name === "TimeoutError" ? "timeout" : "request_failed";
+    return { status: 502, payload: { error: reason }, transportFailure: { phase, reason } };
+  }
 }
 
 function singleResult(payload) {
