@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 1.3.1
+
+- Declare the minimum OpenClaw host version in install metadata.
+- Run every native qualification cleanup step and preserve the initial failure.
+
 ## 1.3.0
 
 - Move to `@silmaril-security/sdk` 1.0.0, which calls `/v2/classify`, returns

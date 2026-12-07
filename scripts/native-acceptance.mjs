@@ -213,7 +213,16 @@ export function receiptStatus(scenarios, expectedScenarioIds, failure) {
   return complete ? "PASS" : "FAIL";
 }
 
-export function buildReceipt(state, failure) {
+function cleanupErrorReceipt(error, pathLabels) {
+  const causes = error instanceof AggregateError ? error.errors : [error];
+  return causes.map((cause) => ({
+    step: cause.step ?? "cleanup",
+    name: cause.cause?.name ?? cause.name,
+    message: redactPaths(String(cause.cause?.message ?? cause.message), pathLabels),
+  }));
+}
+
+export function buildReceipt(state, failure, cleanupFailure) {
   return {
     schema: RECEIPT_SCHEMA,
     status: receiptStatus(state.scenarios, state.expectedScenarioIds, failure),
@@ -231,6 +240,9 @@ export function buildReceipt(state, failure) {
           message: redactPaths(String(failure.message), state.pathLabels),
         },
       }
+      : {}),
+    ...(cleanupFailure
+      ? { cleanup_errors: cleanupErrorReceipt(cleanupFailure, state.pathLabels) }
       : {}),
   };
 }
@@ -622,11 +634,49 @@ async function accept(state, root, resources) {
   }
 }
 
-async function release(resources, root) {
-  if (resources.gateway) await stopGateway(resources.gateway);
-  await resources.classifier?.close();
-  await resources.model?.close();
-  rmSync(root, { recursive: true, force: true });
+export async function release(resources, root, { stopGatewayFn = stopGateway } = {}) {
+  const steps = [
+    ["gateway_stop", () => resources.gateway && stopGatewayFn(resources.gateway)],
+    ["classifier_close", () => resources.classifier?.close()],
+    ["model_close", () => resources.model?.close()],
+    ["temporary_directory_remove", () => rmSync(root, { recursive: true, force: true })],
+  ];
+  const failures = [];
+  for (const [step, cleanup] of steps) {
+    try {
+      await cleanup();
+    } catch (cause) {
+      const failure = new Error(`${step}: ${cause?.message ?? String(cause)}`, { cause });
+      failure.name = "CleanupStepError";
+      failure.step = step;
+      failures.push(failure);
+    }
+  }
+  if (failures.length > 0) {
+    throw new AggregateError(
+      failures,
+      `Native acceptance cleanup failed: ${failures.map((failure) => failure.step).join(", ")}`,
+    );
+  }
+}
+
+export async function runWithCleanup(operation, cleanup) {
+  let failure;
+  let cleanupFailure;
+  try {
+    await operation();
+  } catch (error) {
+    failure = error;
+  }
+  try {
+    await cleanup();
+  } catch (error) {
+    cleanupFailure = error;
+  }
+  return {
+    failure: failure ?? cleanupFailure,
+    cleanupFailure,
+  };
 }
 
 async function runAttempt() {
@@ -639,13 +689,11 @@ async function runAttempt() {
     pathLabels: { [root]: "<run-root>", [repoRoot]: "<repo>", [os.homedir()]: "<home>" },
   };
   const resources = {};
-  let failure;
-  try {
-    await accept(state, root, resources).finally(() => release(resources, root));
-  } catch (error) {
-    failure = error;
-  }
-  const receipt = buildReceipt(state, failure);
+  const { failure, cleanupFailure } = await runWithCleanup(
+    () => accept(state, root, resources),
+    () => release(resources, root),
+  );
+  const receipt = buildReceipt(state, failure, cleanupFailure);
   // The driver suppresses raw child exceptions because they can include host output.
   // Keep a source location for harness errors that happen outside a completed scenario.
   const frame = failure?.stack?.split("\n").find((line) =>

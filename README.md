@@ -13,10 +13,12 @@ when Block would have applied. In locally configured Block mode (including legac
 `before_tool_call` denies a tool call when classification times out and tells the
 caller it can retry. Other classifier errors fail open.
 
-The package declares OpenClaw plugin API `>=2026.8.2` and minimum gateway
-version `2026.8.2` (`package.json` `openclaw.compat`). This patched security
-floor excludes affected core host lines identified by OpenClaw advisories. The
-current registration and hook contract are qualified against OpenClaw
+The package declares OpenClaw plugin API `>=2026.8.2`
+(`openclaw.compat.pluginApi`), installer host floor `2026.8.2`
+(`openclaw.install.minHostVersion`), and minimum gateway version `2026.8.2`
+(`openclaw.compat.minGatewayVersion`). This patched security floor excludes
+affected core host lines identified by OpenClaw advisories. The current
+registration and hook contract are qualified against OpenClaw
 `2026.11.2`. The shipped classifier dependency pin in this source checkout is
 `@silmaril-security/sdk` `1.0.0`, which calls `/v2/classify` on the configured
 endpoint and falls back to `/classify` on deployments without it. The manifest declares startup activation for

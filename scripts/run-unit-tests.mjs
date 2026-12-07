@@ -32,8 +32,10 @@ import {
   evaluateScenario,
   liveBlocker,
   pinnedHostVersion,
+  release,
   receiptStatus,
   redactPaths,
+  runWithCleanup,
   scenarioPlans,
 } from "./native-acceptance.mjs";
 
@@ -1561,6 +1563,7 @@ test("package metadata: devDependencies is unique and complete", async () => {
   assert.deepEqual(packageJson.publishConfig, { access: "public", provenance: true });
   assert.equal(packageJson.openclaw.compat.pluginApi, ">=2026.8.2");
   assert.equal(packageJson.openclaw.compat.minGatewayVersion, "2026.8.2");
+  assert.equal(packageJson.openclaw.install.minHostVersion, "2026.8.2");
   assert.equal(packageJson.openclaw.build.openclawVersion, "2026.11.2");
   assert.equal(packageJson.openclaw.build.pluginSdkVersion, "2026.11.2");
   assert.equal(packageJson.devDependencies.esbuild, "0.28.0");
@@ -4017,6 +4020,75 @@ test("native acceptance: a live run enforced by the configured Block mode passes
       "PASS",
     );
   }
+});
+
+test("native acceptance: cleanup attempts every owned resource and preserves the primary failure", async () => {
+  const root = await mkdtemp(path.join(tmpdir(), "native-cleanup-unit-"));
+  await writeFile(path.join(root, "owned"), "temporary");
+  const calls = [];
+  const resources = {
+    gateway: {},
+    classifier: {
+      async close() {
+        calls.push("classifier_close");
+        throw new Error("classifier close failed");
+      },
+    },
+    model: {
+      async close() {
+        calls.push("model_close");
+        throw new Error("model close failed");
+      },
+    },
+  };
+  let cleanupFailure;
+  try {
+    await release(resources, root, {
+      async stopGatewayFn() {
+        calls.push("gateway_stop");
+        throw new Error("gateway stop failed");
+      },
+    });
+  } catch (error) {
+    cleanupFailure = error;
+  }
+
+  assert.ok(cleanupFailure instanceof AggregateError);
+  assert.deepEqual(calls, ["gateway_stop", "classifier_close", "model_close"]);
+  assert.deepEqual(
+    cleanupFailure.errors.map((error) => error.step),
+    ["gateway_stop", "classifier_close", "model_close"],
+  );
+  await assert.rejects(stat(root), { code: "ENOENT" });
+
+  const primaryFailure = new Error("acceptance failed first");
+  const settled = await runWithCleanup(
+    async () => {
+      throw primaryFailure;
+    },
+    async () => {
+      throw cleanupFailure;
+    },
+  );
+  assert.equal(settled.failure, primaryFailure);
+  assert.equal(settled.cleanupFailure, cleanupFailure);
+
+  const receipt = buildReceipt({
+    live: false,
+    expectedScenarioIds: [],
+    scenarios: [],
+    classifierRequests: [],
+    pathLabels: {},
+  }, settled.failure, settled.cleanupFailure);
+  assert.deepEqual(receipt.error, { name: "Error", message: "acceptance failed first" });
+  assert.deepEqual(
+    receipt.cleanup_errors.map(({ step, message }) => ({ step, message })),
+    [
+      { step: "gateway_stop", message: "gateway stop failed" },
+      { step: "classifier_close", message: "classifier close failed" },
+      { step: "model_close", message: "model close failed" },
+    ],
+  );
 });
 
 test("native acceptance: live mode without usable credentials still writes a FAIL receipt", async () => {
