@@ -279,7 +279,7 @@ generated tarball:
 npm install
 npm run build
 npm pack
-openclaw plugins install npm-pack:./silmaril-security-firewall-plugin-1.3.0.tgz
+openclaw plugins install npm-pack:./silmaril-security-firewall-plugin-1.3.1.tgz
 openclaw plugins enable firewall-plugin
 ```
 
