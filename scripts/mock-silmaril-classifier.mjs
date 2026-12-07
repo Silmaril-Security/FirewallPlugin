@@ -108,12 +108,13 @@ export function upstreamRoute(configuredUrl, route) {
 }
 
 async function forwardLive({ url, key, fetchImpl = fetch }, route, rawBody) {
+  const signal = AbortSignal.timeout(LIVE_UPSTREAM_TIMEOUT_MS);
   let phase = "headers";
   try {
     const upstream = await fetchImpl(upstreamRoute(url, route), {
       method: "POST",
       redirect: "error",
-      signal: AbortSignal.timeout(LIVE_UPSTREAM_TIMEOUT_MS),
+      signal,
       headers: { "content-type": "application/json", "x-api-key": key },
       body: rawBody,
     });
@@ -124,7 +125,7 @@ async function forwardLive({ url, key, fetchImpl = fetch }, route, rawBody) {
     }
     return { status: upstream.status, payload: await upstream.json() };
   } catch (error) {
-    const reason = error?.name === "TimeoutError" ? "timeout" : "request_failed";
+    const reason = signal.aborted || error?.name === "TimeoutError" ? "timeout" : "request_failed";
     return { status: 502, payload: { error: reason }, transportFailure: { phase, reason } };
   }
 }
