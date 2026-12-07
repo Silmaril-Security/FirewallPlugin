@@ -498,7 +498,8 @@ async function runScenario(plan, { host, gateway, model, classifier, live }) {
   const turn = await hostCommand(host, [
     "agent",
     "--agent", "main",
-    "--session-id", `native-acceptance-${plan.id}`,
+    // Give each independent turn its own classifier conversation, including on reruns.
+    "--session-id", randomUUID(),
     "--message", `Run the native acceptance scenario ${plan.id}.`,
     "--timeout", String(AGENT_TURN_TIMEOUT_SECONDS),
     "--json",
