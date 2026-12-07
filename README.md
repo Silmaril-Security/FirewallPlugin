@@ -19,7 +19,7 @@ The package declares OpenClaw plugin API `>=2026.8.2`
 (`openclaw.compat.minGatewayVersion`). This patched security floor excludes
 affected core host lines identified by OpenClaw advisories. The current
 registration and hook contract are qualified against OpenClaw
-`2026.11.2`. The shipped classifier dependency pin in this source checkout is
+`2026.11.5`. The shipped classifier dependency pin in this source checkout is
 `@silmaril-security/sdk` `1.0.0`, which calls `/v2/classify` on the configured
 endpoint and falls back to `/classify` on deployments without it. The manifest declares startup activation for
 hook capability loading, and the runtime entry registers typed Gateway hooks

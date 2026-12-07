@@ -1564,8 +1564,8 @@ test("package metadata: devDependencies is unique and complete", async () => {
   assert.equal(packageJson.openclaw.compat.pluginApi, ">=2026.8.2");
   assert.equal(packageJson.openclaw.compat.minGatewayVersion, "2026.8.2");
   assert.equal(packageJson.openclaw.install.minHostVersion, ">=2026.8.2");
-  assert.equal(packageJson.openclaw.build.openclawVersion, "2026.11.2");
-  assert.equal(packageJson.openclaw.build.pluginSdkVersion, "2026.11.2");
+  assert.equal(packageJson.openclaw.build.openclawVersion, "2026.11.5");
+  assert.equal(packageJson.openclaw.build.pluginSdkVersion, "2026.11.5");
   assert.equal(packageJson.devDependencies.esbuild, "0.28.0");
   assert.equal(packageJson.devDependencies.tsx, "4.22.3");
 });
@@ -4142,7 +4142,7 @@ test("native acceptance: receipt status, shape, and path redaction", () => {
     scenarios,
     classifierRequests: [{ scenario: "allow", hook: "tool_call", decision: "allow", durationMs: 1 }],
     plugin: { name: "@silmaril-security/firewall-plugin", artifact_sha256: "b".repeat(64), installed_bytes_match: true },
-    host: { name: "openclaw", version: "2026.11.2" },
+    host: { name: "openclaw", version: "2026.11.5" },
     pathLabels: { "/private/run-root": "<run-root>", "/private/run-root/home": "<host-home>" },
   };
   const receipt = buildReceipt(state);

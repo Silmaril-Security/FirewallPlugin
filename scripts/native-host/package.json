@@ -2,12 +2,11 @@
   "name": "firewall-plugin-native-host",
   "private": true,
   "dependencies": {
-    "openclaw": "2026.11.2"
+    "openclaw": "2026.11.5"
   },
   "overrides": {
-    "openclaw@2026.11.2": {
+    "openclaw@2026.11.5": {
       "npm": "12.2.3",
-      "zod": "4.6.6",
       "ws": "8.23.1"
     }
   }
