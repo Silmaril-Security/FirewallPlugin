@@ -4169,6 +4169,11 @@ test("native acceptance: the host lockfile pins the OpenClaw version the package
   );
   const packageJson = JSON.parse(await readFile(path.join(repoRoot, "package.json"), "utf8"));
   assert.equal(pinnedHostVersion(lock), packageJson.openclaw.build.openclawVersion);
+  // The external Zod entry must match the version declared by the OpenClaw
+  // artifact. An external override cannot repair the bundled schema code.
+  const bundledZodVersion = lock.packages["node_modules/openclaw"].dependencies.zod;
+  assert.equal(bundledZodVersion, "4.6.7");
+  assert.equal(lock.packages["node_modules/zod"].version, bundledZodVersion);
   assert.throws(() => pinnedHostVersion({
     packages: { "node_modules/openclaw": { version: "0.0.0", integrity: "sha512-unit" } },
   }));
