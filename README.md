@@ -233,13 +233,18 @@ not represented as independently verified prevention.
 
 ## Install
 
-Published version `1.3.0` includes `@silmaril-security/sdk` `1.0.0`.
-Install that exact npm registry release:
+Install published version `1.3.1` from npm. Its installer declares the
+minimum OpenClaw host version, `2026.8.2`.
 
 ```sh
-openclaw plugins install npm:@silmaril-security/firewall-plugin@1.3.0
-openclaw plugins enable firewall-plugin
+openclaw plugins install npm:@silmaril-security/firewall-plugin@1.3.1
 ```
+
+OpenClaw can enable the entry during installation if its required settings
+are ready and the entry was not explicitly disabled. If it is disabled after
+installation, complete the configuration above, then run
+`openclaw plugins enable firewall-plugin`. Inspect the plugin and verify
+runtime behavior after either path.
 
 This repository also supports direct source loading and two local CLI install styles.
 
