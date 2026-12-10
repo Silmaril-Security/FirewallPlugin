@@ -183,6 +183,13 @@ jobs:
             exit 1
           fi
 
+          readme=$(tar -xOf "$artifact_path" package/README.md)
+          npm_instructions=$(grep -E '^openclaw plugins install npm:@silmaril-security/firewall-plugin@' <<< "$readme" || true)
+          if [[ "$npm_instructions" != "openclaw plugins install npm:@silmaril-security/firewall-plugin@$RELEASE_VERSION" ]]; then
+            echo "Packed README must pin the npm installation command to $RELEASE_VERSION." >&2
+            exit 1
+          fi
+
           artifact_integrity="$(
             node --input-type=module - "$artifact_path" <<'NODE'
           import { createHash } from "node:crypto";
