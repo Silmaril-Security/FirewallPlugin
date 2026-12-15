@@ -44,7 +44,7 @@ Source file: `index.ts`
 
 OpenClaw runtime entrypoint: `dist/index.js`
 
-Prepared package and runtime attribution are `1.3.1` with
+Prepared package and runtime attribution are `1.3.2` with
 `@silmaril-security/sdk` `1.0.0`. The post-publication registry and local
 archive examples use the published npm version and the version built from this checkout, respectively.
 
@@ -278,7 +278,7 @@ for direct source loading or the CLI install path is unavailable.
 
    ```sh
    npm pack
-   openclaw plugins install npm-pack:./silmaril-security-firewall-plugin-1.3.1.tgz
+   openclaw plugins install npm-pack:./silmaril-security-firewall-plugin-1.3.2.tgz
    openclaw plugins enable firewall-plugin
    ```
 

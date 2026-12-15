@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 1.3.2
+
+- Point the installation command shipped in the npm package at the package
+  version it accompanies.
+
 ## 1.3.1
 
 - Declare the minimum OpenClaw host version as `>=2026.8.2` in install metadata.

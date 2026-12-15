@@ -233,11 +233,11 @@ not represented as independently verified prevention.
 
 ## Install
 
-Install published version `1.3.1` from npm. Its installer declares the
-minimum OpenClaw host version, `2026.8.2`.
+Once version `1.3.2` is available on npm, install it with the command below.
+Its installer requires OpenClaw `2026.8.2` or newer.
 
 ```sh
-openclaw plugins install npm:@silmaril-security/firewall-plugin@1.3.1
+openclaw plugins install npm:@silmaril-security/firewall-plugin@1.3.2
 ```
 
 OpenClaw can enable the entry during installation if its required settings
@@ -284,7 +284,7 @@ generated tarball:
 npm install
 npm run build
 npm pack
-openclaw plugins install npm-pack:./silmaril-security-firewall-plugin-1.3.1.tgz
+openclaw plugins install npm-pack:./silmaril-security-firewall-plugin-1.3.2.tgz
 openclaw plugins enable firewall-plugin
 ```
 

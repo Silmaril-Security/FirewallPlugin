@@ -562,7 +562,7 @@ test("actual pinned SDK serializes trusted tool and agent resources with aligned
     assert.equal(requests[0].metadata.toolName, "exec");
     assert.equal(requests[0].metadata.conversationId, "session-1");
     assert.equal(requests[0].metadata.silmaril.integration, "firewall-plugin");
-    assert.equal(requests[0].metadata.silmaril.version, "1.3.1");
+    assert.equal(requests[0].metadata.silmaril.version, "1.3.2");
     assert.equal(requests[0].metadata.silmaril.sdk_language, "typescript");
     assert.equal(requests[0].metadata.silmaril.sdk_version, "1.0.0");
     assert.match(requests[0].metadata.silmaril.request_id, /^firewall-plugin-[a-f0-9]{64}$/);
@@ -1082,7 +1082,7 @@ test("config and metadata use canonical plugin-owned endpoint provenance", () =>
   }, endpointId), {
     silmaril: {
       integration: "firewall-plugin",
-      version: "1.3.1",
+      version: "1.3.2",
       provenance: { schema_version: 1, endpoint_id: endpointId, harness: "openclaw" },
     },
     keep: true,
@@ -1558,7 +1558,7 @@ test("package metadata: devDependencies is unique and complete", async () => {
   assert.ok(packageJson.files.includes("scripts/open-playground.mjs"));
   assert.deepEqual(Object.keys(packageJson.devDependencies).sort(), ["esbuild", "tsx"]);
   assert.equal(packageJson.name, "@silmaril-security/firewall-plugin");
-  assert.equal(packageJson.version, "1.3.1");
+  assert.equal(packageJson.version, "1.3.2");
   assert.equal(packageJson.dependencies["@silmaril-security/sdk"], "1.0.0");
   assert.deepEqual(packageJson.publishConfig, { access: "public", provenance: true });
   assert.equal(packageJson.openclaw.compat.pluginApi, ">=2026.8.2");
@@ -3097,8 +3097,8 @@ test("local evidence: schema is V1-compatible and excludes raw classified bytes"
     policyDecision: "block",
     nativeAction: "block_returned",
     producer: "firewall-plugin",
-    producerVersion: "1.3.1",
-    pluginVersion: "1.3.1",
+    producerVersion: "1.3.2",
+    pluginVersion: "1.3.2",
     policyVersion: "openclaw-plugin-policy-v1",
   };
   const event = t.buildLocalProtectionEvent({
@@ -3130,7 +3130,7 @@ test("local evidence: schema is V1-compatible and excludes raw classified bytes"
   assert.equal(event.outcome, "not_observed");
   assert.equal(event.evidenceTruth, "native_response_returned");
   assert.equal(event.evidenceCompleteness, "partial");
-  assert.equal(event.provenance.pluginVersion, "1.3.1");
+  assert.equal(event.provenance.pluginVersion, "1.3.2");
   assert.equal(event.id, retry.id);
   assert.equal(event.requestFingerprint, retry.requestFingerprint);
   assert.equal(event.sessionFingerprint, retry.sessionFingerprint);
@@ -3170,8 +3170,8 @@ test("local evidence: writer uses private atomic single-file publication", async
       policyDecision: "monitor",
       nativeAction: "allowed",
       producer: "firewall-plugin",
-      producerVersion: "1.3.1",
-      pluginVersion: "1.3.1",
+      producerVersion: "1.3.2",
+      pluginVersion: "1.3.2",
       policyVersion: "openclaw-plugin-policy-v1",
     }, { directory });
 
@@ -3201,8 +3201,8 @@ test("local evidence: Repair marker has a stable opaque fingerprint", () => {
     policyDecision: "allow",
     nativeAction: "allowed",
     producer: "firewall-plugin",
-    producerVersion: "1.3.1",
-    pluginVersion: "1.3.1",
+    producerVersion: "1.3.2",
+    pluginVersion: "1.3.2",
     policyVersion: "openclaw-plugin-policy-v1",
   });
   const serialized = JSON.stringify(event);
@@ -3316,8 +3316,8 @@ test("local evidence: records known confidence and severity and never model scor
     policyDecision: "block",
     nativeAction: "block_returned",
     producer: "firewall-plugin",
-    producerVersion: "1.3.1",
-    pluginVersion: "1.3.1",
+    producerVersion: "1.3.2",
+    pluginVersion: "1.3.2",
     policyVersion: "openclaw-plugin-policy-v1",
   });
   const absent = (event, keys) => keys.every((key) => !Object.hasOwn(event, key));
@@ -3364,8 +3364,8 @@ test("local evidence: provenance versions are bounded the way the app ingests th
     policyDecision: "allow",
     nativeAction: "allowed",
     producer: "firewall-plugin",
-    producerVersion: "1.3.1",
-    pluginVersion: "1.3.1",
+    producerVersion: "1.3.2",
+    pluginVersion: "1.3.2",
     policyVersion: "openclaw-plugin-policy-v1",
   }).provenance;
   const withModel = (modelId) => provenance({ action: "allow", modelId });
@@ -3505,7 +3505,7 @@ test("local evidence: governance-only observer surfaces report unavailable witho
       && event.policyDecision === "monitor"
       && event.nativeAction === "unavailable"
       && event.blockUnavailable === true
-      && event.provenance.pluginVersion === "1.3.1"
+      && event.provenance.pluginVersion === "1.3.2"
     )));
   } finally {
     if (savedDirectory === undefined) {
@@ -4189,7 +4189,7 @@ test("customer entry: a wrong archive digest fails install and a missing live cr
     const base = {
       PATH: process.env.PATH,
       CUSTOMER_ARTIFACT: archive,
-      CUSTOMER_VERSION: "1.3.1",
+      CUSTOMER_VERSION: "1.3.2",
       CUSTOMER_SOURCE_SHA: "a".repeat(40),
       CUSTOMER_ARTIFACT_SHA256: "0".repeat(64),
       CUSTOMER_ARCHIVE_HELPER: path.join(root, "unpack_customer_plugin.py"),
