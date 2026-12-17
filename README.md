@@ -264,8 +264,9 @@ editing `index.ts`:
 ```sh
 npm install
 npm run build
-openclaw plugins reload firewall-plugin
 ```
+
+[Apply the rebuilt plugin](#apply-plugin-changes) to the Gateway.
 
 For OpenClaw's linked local plugin install path, build the package and install
 it from the repository root:
@@ -301,12 +302,16 @@ commands show the capability review. For noninteractive install or enable, use
 require `--force` after its source has been reviewed. Neither flag is a trust
 bypass.
 
-Plugin-management commands apply changes to a running Gateway. Source or
-manifest edits require `openclaw plugins reload firewall-plugin`; inspect its
-application receipt. Restart only when that receipt reports
-`restartRequired: true`. If the Gateway is stopped, start it so it can load the
-saved change. A successful live apply with `restartRequired: false` needs no
-restart.
+### Apply plugin changes
+
+On OpenClaw versions that list **reload** in `openclaw plugins --help`
+(including 2026.11.5), run `openclaw plugins reload firewall-plugin` after source
+or manifest edits. Restart the Gateway if the application receipt reports
+`restartRequired: true`.
+
+On 2026.8.2 and other supported versions without `plugins reload`, restart a
+running Gateway with `openclaw gateway restart`. If the Gateway is stopped,
+start it using your normal startup command.
 
 Inspect the installed plugin:
 
@@ -396,12 +401,8 @@ node scripts/mock-silmaril-classifier.mjs
 ```
 
 Set the plugin `apiUrl` to the mock classifier URL printed by the script and set
-any non-empty test API key. Apply the change live. Restart only if the reload
-receipt reports `restartRequired: true`; start the Gateway if it is stopped:
-
-```sh
-openclaw plugins reload firewall-plugin
-```
+any non-empty test API key. [Apply the change](#apply-plugin-changes) using the
+instructions for your OpenClaw version.
 
 Send a normal OpenClaw message, then send a message that uses at least one tool.
 The mock classifier always returns `BENIGN`, so this smoke checks classification
