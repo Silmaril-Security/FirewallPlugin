@@ -1555,6 +1555,9 @@ test("package metadata: devDependencies is unique and complete", async () => {
   assert.ok(packageJson.files.includes(".env.example"));
   assert.ok(packageJson.files.includes("LICENSE"));
   assert.ok(packageJson.files.includes("NOTICE"));
+  const notice = await readFile(path.join(repoRoot, "NOTICE"), "utf8");
+  const sdkVersion = packageJson.dependencies["@silmaril-security/sdk"];
+  assert.ok(notice.includes(`@silmaril-security/sdk ${sdkVersion},`), "NOTICE must match the SDK pin");
   assert.ok(packageJson.files.includes("scripts/open-playground.mjs"));
   assert.deepEqual(Object.keys(packageJson.devDependencies).sort(), ["esbuild", "tsx"]);
   assert.equal(packageJson.name, "@silmaril-security/firewall-plugin");

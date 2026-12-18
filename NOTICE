@@ -3,7 +3,7 @@ Copyright 2026 Silmaril Security Inc.
 
 This product includes software developed by Silmaril Security Inc.
 
-The package depends on @silmaril-security/sdk 0.8.2, installed separately by
+The package depends on @silmaril-security/sdk 1.0.0, installed separately by
 npm. That dependency is distributed under the following license included in
 its published package:
 
