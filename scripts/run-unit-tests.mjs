@@ -1583,6 +1583,15 @@ test("install docs: default clone flow does not pin simplified-dev", async () =>
   }
 });
 
+test("install docs: include the Gateway restart path for hosts without reload", async () => {
+  for (const file of ["README.md", "CLAUDE.md"]) {
+    const guide = await readFile(path.join(repoRoot, file), "utf8");
+    assert.ok(guide.includes("openclaw plugins --help"), file);
+    assert.ok(guide.includes("openclaw gateway restart"), file);
+    assert.ok(guide.includes("restartRequired: true"), file);
+  }
+});
+
 test("install docs: local archive examples match the package version", async () => {
   const manifest = JSON.parse(await readFile(path.join(repoRoot, "package.json"), "utf8"));
   const readme = await readFile(path.join(repoRoot, "README.md"), "utf8");

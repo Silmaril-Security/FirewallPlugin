@@ -183,6 +183,13 @@ jobs:
             exit 1
           fi
 
+          # Ship exactly the SDK notice and Gateway instructions covered by npm test.
+          for doc in NOTICE README.md CLAUDE.md; do
+            if ! tar -xOf "$artifact_path" "package/$doc" | cmp -s - "$doc"; then
+              echo "Packed $doc differs from the tested source." >&2
+              exit 1
+            fi
+          done
           readme=$(tar -xOf "$artifact_path" package/README.md)
           npm_instructions=$(grep -E '^openclaw plugins install npm:@silmaril-security/firewall-plugin@' <<< "$readme" || true)
           if [[ "$npm_instructions" != "openclaw plugins install npm:@silmaril-security/firewall-plugin@$RELEASE_VERSION" ]]; then

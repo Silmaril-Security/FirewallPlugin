@@ -289,15 +289,13 @@ for direct source loading or the CLI install path is unavailable.
 
 9. Apply the change to the Gateway.
 
-   ```sh
-   openclaw plugins reload firewall-plugin
-   ```
+   Check `openclaw plugins --help`. If it lists `reload`, run
+   `openclaw plugins reload firewall-plugin` and inspect the receipt. Restart
+   the running Gateway only if the receipt reports `restartRequired: true`.
 
-   Plugin-management commands apply directly when the Gateway is running.
-   Inspect the reload receipt. Restart only when it reports
-   `restartRequired: true`; if the Gateway is stopped, start it to load the
-   saved change. Do not add an unconditional restart after a successful live
-   apply.
+   On 2026.8.2 and other supported versions without `plugins reload`, run
+   `openclaw gateway restart` to apply the change to a running Gateway.
+   If the Gateway is stopped, start it normally to load the saved change.
 
 10. Verify plugin load:
 
