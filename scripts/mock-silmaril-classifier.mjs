@@ -10,7 +10,7 @@ const ROUTE_FALLBACK_STATUSES = new Set([403, 404, 405]);
 export const V2_ROUTE = "/v2/classify";
 export const V1_ROUTE = "/classify";
 
-export async function startMockClassifier({ capturePath, maliciousMarkers = [], live } = {}) {
+export async function startMockClassifier({ capturePath, maliciousMarkers = [], live, now = () => performance.now() } = {}) {
   const requests = [];
   const inFlight = new Set();
   const refusedProbeStarts = new Map();
@@ -50,7 +50,7 @@ export async function startMockClassifier({ capturePath, maliciousMarkers = [], 
     };
     requests.push(record);
 
-    const startedAt = refusedProbeStarts.get(rawBody) ?? performance.now();
+    const startedAt = refusedProbeStarts.get(rawBody) ?? now();
     refusedProbeStarts.delete(rawBody);
     const route = new URL(request.url, "http://loopback").pathname.endsWith(V2_ROUTE)
       ? V2_ROUTE
@@ -68,7 +68,7 @@ export async function startMockClassifier({ capturePath, maliciousMarkers = [], 
       status: reply.status,
       decision: reply.status === 200 ? (isBlockDecision(reply.payload) ? "block" : "allow") : null,
       ...(reply.transportFailure ? { transportFailure: reply.transportFailure } : {}),
-      durationMs: Math.round(performance.now() - startedAt),
+      durationMs: Math.round(now() - startedAt),
       ...(live && reply.status === 200 ? { upstream: summarizeUpstream(reply.payload) } : {}),
     });
 

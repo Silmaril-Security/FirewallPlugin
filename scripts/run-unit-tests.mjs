@@ -3745,15 +3745,17 @@ test("mock classifier: live mode passes a missing version 2 route to the SDK and
     [405, "<html><body>Method Not Allowed</body></html>", "text/html"],
   ]) {
     const upstreamUrls = [];
+    let elapsedMs = 0;
     const refusal = new Response(refusalBody, { status, headers: { "content-type": contentType } });
     const classifier = await startMockClassifier({
+      now: () => elapsedMs,
       maliciousMarkers: ["UNIT_ATTACK"],
       live: {
         url: "https://classifier.unit.invalid/classify",
         key: "unit-live-key",
         fetchImpl: async (url) => {
           upstreamUrls.push(url);
-          await new Promise((resolve) => setTimeout(resolve, 150));
+          elapsedMs += 150;
           return url.endsWith(V2_ROUTE)
             ? refusal
             : Response.json({ prediction: "MALICIOUS", mode: "shadow" });
@@ -3776,7 +3778,7 @@ test("mock classifier: live mode passes a missing version 2 route to the SDK and
         Array(2).fill([200, "block", { prediction: "MALICIOUS", mode: "shadow", action: null }]),
       );
       assert.equal(refusal.bodyUsed, true);
-      assert.ok(classifier.requests[0].durationMs >= 300, `${classifier.requests[0].durationMs} ms`);
+      assert.deepEqual(classifier.requests.map((request) => request.durationMs), [300, 150]);
     } finally {
       await classifier.close();
     }
