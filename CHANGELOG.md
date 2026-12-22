@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 1.3.3
+
+- Ship the corrected NOTICE identifying the pinned SDK 1.0.0 dependency.
+
 ## 1.3.2
 
 - Point the installation command shipped in the npm package at the package
