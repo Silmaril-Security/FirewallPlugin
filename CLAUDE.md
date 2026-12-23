@@ -255,7 +255,7 @@ for direct source loading or the CLI install path is unavailable.
    Exact npm registry flow after publication:
 
    ```sh
-   openclaw plugins install npm:@silmaril-security/firewall-plugin@1.3.0
+   openclaw plugins install npm:@silmaril-security/firewall-plugin@1.3.3
    openclaw plugins enable firewall-plugin
    ```
 
