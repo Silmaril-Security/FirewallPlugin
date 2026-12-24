@@ -9,8 +9,8 @@
   },
   "scripts": {
     "build": "node scripts/build.mjs",
-    "test": "npm run build && node scripts/run-unit-tests.mjs",
-    "test:unit": "npm run build && node scripts/run-unit-tests.mjs",
+    "test": "npm run build && node --test scripts/playground-entrypoint.test.mjs && node scripts/run-unit-tests.mjs",
+    "test:unit": "npm run build && node --test scripts/playground-entrypoint.test.mjs && node scripts/run-unit-tests.mjs",
     "test:native": "node scripts/native-acceptance.mjs",
     "prepack": "npm run build"
   },
