@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { buildDemoUrl } from "./open-playground.mjs";
 
 test("a linked checkout runs the launcher only as an entry point", async () => {
   const directory = await mkdtemp(join(tmpdir(), "playground-"));
@@ -18,4 +19,10 @@ test("a linked checkout runs the launcher only as an entry point", async () => {
   } finally {
     await rm(directory, { recursive: true, force: true });
   }
+});
+
+test("demo URLs recognize HTTP schemes regardless of case", () => {
+  assert.equal(buildDemoUrl("HTTP://localhost:3001"), "http://localhost:3001/demo/setup-complete");
+  assert.equal(buildDemoUrl("HtTpS://example.org"), "https://example.org/demo/setup-complete");
+  assert.equal(buildDemoUrl("example.org"), "https://example.org/demo/setup-complete");
 });

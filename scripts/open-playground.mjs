@@ -25,7 +25,7 @@ export function optionValue(name) {
 
 function normalizeBaseUrl(value) {
   const raw = (value || "").trim() || DEFAULT_DEMO_BASE_URL;
-  return raw.startsWith("http://") || raw.startsWith("https://")
+  return /^https?:\/\//iu.test(raw)
     ? raw
     : `https://${raw}`;
 }
